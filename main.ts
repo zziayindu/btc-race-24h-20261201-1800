@@ -75,6 +75,24 @@ let belowRun = 0;
 // count, and it always matches the position exactly.
 const sliceQtys: bigint[] = [];
 
+function targetSlices(close: bigint, ref: bigint, belowRun: number): number {
+  let target: number;
+  if (belowRun >= STOP_BARS) {
+    target = 0;
+  } else if (close < ref) {
+    const below = ((ref - close) * BPS) / ref;
+    target = CENTER + Number(below / BUY_BPS);
+  } else if (close > ref) {
+    const above = ((close - ref) * BPS) / ref;
+    target = CENTER - Number(above / SELL_BPS);
+  } else {
+    target = CENTER;
+  }
+  if (target < 0) target = 0;
+  if (target > MAX_SLICES) target = MAX_SLICES;
+  return target;
+}
+
 await runBars({
   onBatch(state, batch): (BuyInput | SellInput)[] {
     // Fold in the fills of the orders decided on the previous batch first:
@@ -106,20 +124,7 @@ await runBars({
       belowRun = 0;
     }
 
-    let target: number;
-    if (belowRun >= STOP_BARS) {
-      target = 0;
-    } else if (close < ref) {
-      const below = ((ref - close) * BPS) / ref;
-      target = CENTER + Number(below / BUY_BPS);
-    } else if (close > ref) {
-      const above = ((close - ref) * BPS) / ref;
-      target = CENTER - Number(above / SELL_BPS);
-    } else {
-      target = CENTER;
-    }
-    if (target < 0) target = 0;
-    if (target > MAX_SLICES) target = MAX_SLICES;
+    const target = targetSlices(close, ref, belowRun);
 
     const held = sliceQtys.length;
     const diff = target - held;
